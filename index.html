@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Minum Pintar — ESP32</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #0284c7;
+      --primary-dark: #0369a1;
+      --primary-soft: #e0f2fe;
+      --success-bg: #dcfce7;
+      --success-text: #166534;
+      --warn-bg: #fef3c7;
+      --warn-text: #92400e;
+      --danger-bg: #fee2e2;
+      --danger-text: #b91c1c;
+      --shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Segoe UI", Roboto, -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 24px 16px;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* Header */
+    .topbar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 22px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand h1 {
+      font-size: 1.45rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .brand p {
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .status-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+
+    .badge-ok {
+      background: var(--success-bg);
+      color: var(--success-text);
+      border-color: #bbf7d0;
+    }
+
+    .badge-wait {
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      border-color: #fde68a;
+    }
+
+    .badge-off {
+      background: #f1f5f9;
+      color: #475569;
+      border-color: var(--border);
+    }
+
+    .badge-active {
+      background: var(--primary-soft);
+      color: var(--primary-dark);
+      border-color: #bae6fd;
+    }
+
+    /* Banner Pengingat */
+    .alert-banner {
+      background: var(--warn-bg);
+      border: 1px solid #f59e0b;
+      color: #78350f;
+      padding: 14px 18px;
+      border-radius: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      font-weight: 600;
+      box-shadow: var(--shadow);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Ringkasan KPI Cepat */
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .kpi-label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .kpi-val {
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .kpi-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    /* Grid Konten Utama */
+    .main-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .card-header h2 {
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+
+    .tag {
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: var(--primary-soft);
+      color: var(--primary-dark);
+    }
+
+    /* Bagian Progress Air */
+    .progress-body {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .water-circle {
+      position: relative;
+      width: 146px;
+      height: 146px;
+      border-radius: 50%;
+      border: 4px solid var(--primary);
+      background: var(--surface-soft);
+      overflow: hidden;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .water-fill {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+      transition: height 0.45s ease;
+      opacity: 0.85;
+    }
+
+    .water-text {
+      position: relative;
+      z-index: 2;
+      text-align: center;
+      background: rgba(255, 255, 255, 0.88);
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(226, 232, 240, 0.9);
+    }
+
+    .water-text strong {
+      display: block;
+      font-size: 1.35rem;
+      line-height: 1.2;
+    }
+
+    .water-text span {
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .stat-list {
+      flex: 1;
+      display: grid;
+      gap: 10px;
+    }
+
+    .stat-row {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.88rem;
+    }
+
+    .stat-row span {
+      color: var(--muted);
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: filter 0.15s ease, transform 0.1s ease;
+      text-align: center;
+    }
+
+    .btn:hover {
+      filter: brightness(0.95);
+    }
+
+    .btn:active {
+      transform: scale(0.99);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .btn-secondary {
+      background: #e2e8f0;
+      color: var(--text);
+    }
+
+    .btn-danger {
+      background: var(--danger-bg);
+      color: var(--danger-text);
+    }
+
+    .btn-light {
+      background: #ffffff;
+      color: #78350f;
+      border: 1px solid #f59e0b;
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--muted);
+      padding: 4px 8px;
+      font-size: 0.8rem;
+    }
+
+    /* Sensor Panel */
+    .sensor-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .sensor-row-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .sensor-box {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .sensor-title {
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .sensor-num {
+      font-size: 1.45rem;
+      font-weight: 700;
+    }
+
+    .sensor-desc {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .tilt-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .progress-bar-bg {
+      width: 100%;
+      height: 10px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 8px 0 4px;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      background: var(--primary);
+      transition: width 0.25s ease;
+    }
+
+    /* Form Pengaturan */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.84rem;
+      font-weight: 600;
+    }
+
+    .field-full {
+      grid-column: span 2;
+    }
+
+    .field input[type="number"],
+    .field input[type="text"] {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      font-size: 0.9rem;
+      background: #ffffff;
+      color: var(--text);
+    }
+
+    .checkbox-row {
+      grid-column: span 2;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.86rem;
+      font-weight: 500;
+      padding: 6px 0;
+    }
+
+    .room-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .room-row input {
+      flex: 1;
+    }
+
+    /* Tabel Riwayat */
+    .table-wrap {
+      overflow-x: auto;
+      max-height: 260px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      background: var(--surface-soft);
+      color: var(--muted);
+      font-weight: 600;
+      position: sticky;
+      top: 0;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .empty-cell {
+      text-align: center;
+      color: var(--muted);
+      padding: 28px 12px;
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+
+    @media (max-width: 860px) {
+      .kpi-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 540px) {
+      .progress-body {
+        flex-direction: column;
+      }
+
+      .stat-list {
+        width: 100%;
+      }
+
+      .actions {
+        grid-template-columns: 1fr;
+      }
+
+      .sensor-row-2,
+      .form-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .field-full,
+      .checkbox-row {
+        grid-column: span 1;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header class="topbar">
+      <div class="brand">
+        <h1>Dashboard Minum Pintar</h1>
+        <p>Monitoring Hidrasi &amp; Sensor ESP32 Real-Time (Otomatis Tanpa IP Lokal)</p>
+      </div>
+      <div class="status-group">
+        <span id="mqttBadge" class="badge badge-wait">Menghubungkan Cloud...</span>
+        <span id="espBadge" class="badge badge-off">ESP32: Menunggu Data</span>
+      </div>
+    </header>
+
+    <!-- Banner Pengingat -->
+    <div id="reminderBanner" class="alert-banner hidden" hidden>
+      <span>Waktunya minum air! Segera minum untuk menjaga hidrasi tubuh Anda.</span>
+      <button id="btnStopReminder" class="btn btn-light">Saya Sudah Minum</button>
+    </div>
+
+    <!-- Baris Ringkasan KPI -->
+    <section class="kpi-row">
+      <div class="kpi-card">
+        <span class="kpi-label">Total Diminum</span>
+        <strong id="kpiTotal" class="kpi-val">0 ml</strong>
+        <span id="kpiTarget" class="kpi-sub">Target 2000 ml</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Capaian Harian</span>
+        <strong id="kpiPercent" class="kpi-val">0%</strong>
+        <span id="kpiCount" class="kpi-sub">0 kali minum</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Suhu (DHT22)</span>
+        <strong id="kpiTemp" class="kpi-val">-- &deg;C</strong>
+        <span id="kpiTempNote" class="kpi-sub">Menunggu sensor</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Kelembapan (DHT22)</span>
+        <strong id="kpiHum" class="kpi-val">-- %</strong>
+        <span id="kpiLastUpdate" class="kpi-sub">Belum ada update</span>
+      </div>
+    </section>
+
+    <!-- Grid Utama -->
+    <main class="main-grid">
+      <!-- Kartu 1: Target & Kontrol Minum -->
+      <section class="card">
+        <div class="card-header">
+          <h2>Target Minum Hari Ini</h2>
+          <span id="hydrationStatus" class="tag">Menunggu data...</span>
+        </div>
+
+        <div class="progress-body">
+          <div class="water-circle">
+            <div id="waterFill" class="water-fill" style="height: 0%"></div>
+            <div class="water-text">
+              <strong id="percentText">0%</strong>
+              <span id="mlText">0 / 2000 ml</span>
+            </div>
+          </div>
+
+          <div class="stat-list">
+            <div class="stat-row">
+              <span>Frekuensi Minum</span>
+              <strong id="countText">0 kali</strong>
+            </div>
+            <div class="stat-row">
+              <span>Takaran per Minum</span>
+              <strong id="perDrinkText">200 ml</strong>
+            </div>
+            <div class="stat-row">
+              <span>Sisa Target</span>
+              <strong id="remainingText">2000 ml</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button id="btnAddDrink" class="btn btn-primary">+1 Minum Manual</button>
+          <button id="btnTestBuzzer" class="btn btn-secondary">Tes Buzzer &amp; LED</button>
+          <button id="btnReset" class="btn btn-danger">Reset Harian</button>
+        </div>
+      </section>
+
+      <!-- Kartu 2: Detail Sensor ESP32 -->
+      <section class="card">
+        <div class="card-header">
+          <h2>Detail Sensor ESP32</h2>
+          <span id="lastUpdateText" class="muted">Belum ada update</span>
+        </div>
+
+        <div class="sensor-stack">
+          <div class="sensor-row-2">
+            <div class="sensor-box">
+              <span class="sensor-title">Suhu Ruangan (DHT22)</span>
+              <strong id="tempValue" class="sensor-num">-- &deg;C</strong>
+              <span id="tempNote" class="sensor-desc">Menunggu sensor</span>
+            </div>
+
+            <div class="sensor-box">
+              <span class="sensor-title">Kelembapan (DHT22)</span>
+              <strong id="humValue" class="sensor-num">-- %</strong>
+              <span class="sensor-desc">Kondisi udara ruangan</span>
+            </div>
+          </div>
+
+          <div class="sensor-box">
+            <div class="tilt-head">
+              <div>
+                <span class="sensor-title">Kemiringan Botol (MPU6050)</span>
+                <strong id="tiltValue" class="sensor-num" style="display:block;">-- &deg;</strong>
+              </div>
+              <span id="tiltState" class="badge badge-off">Botol Tegak</span>
+            </div>
+            <div class="progress-bar-bg">
+              <div id="tiltBar" class="progress-bar-fill" style="width: 0%"></div>
+            </div>
+            <span class="sensor-desc">Otomatis mencatat minum saat botol dimiringkan &ge; 35&deg;</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Kartu 3: Pengaturan & Koneksi -->
+      <section class="card">
+        <div class="card-header">
+          <h2>Pengaturan &amp; Koneksi</h2>
+        </div>
+
+        <form id="settingsForm" class="form-grid">
+          <label class="field">
+            <span>Target Harian (ml)</span>
+            <input type="number" id="inputTargetMl" min="500" max="6000" step="100" value="2000">
+          </label>
+
+          <label class="field">
+            <span>Volume per Minum (ml)</span>
+            <input type="number" id="inputPerDrink" min="50" max="1000" step="50" value="200">
+          </label>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="inputBuzzer" checked>
+            <span>Aktifkan Buzzer &amp; LED Pengingat di ESP32</span>
+          </label>
+
+          <div class="field-full">
+            <button type="submit" class="btn btn-primary" style="width: 100%;">Simpan Pengaturan ke ESP32</button>
+          </div>
+        </form>
+
+        <div class="field">
+          <span>ID Kanal Otomatis (Harus sama dengan ROOM_ID di ESP32)</span>
+          <div class="room-row">
+            <input type="text" id="inputRoomId" value="minum-pintar-01">
+            <button type="button" id="btnApplyRoom" class="btn btn-secondary">Terapkan</button>
+          </div>
+          <span class="muted">Terhubung otomatis via Cloud MQTT (WSS) tanpa input IP Address.</span>
+        </div>
+      </section>
+
+      <!-- Kartu 4: Riwayat Minum -->
+      <section class="card">
+        <div class="card-header">
+          <h2>Catatan Minum Hari Ini</h2>
+          <button id="btnClearLog" class="btn btn-ghost">Bersihkan</button>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Waktu</th>
+                <th>Jumlah</th>
+                <th>Sumber</th>
+                <th>Total</th>
+              </tr>
+            </thead>
+            <tbody id="historyBody">
+              <tr>
+                <td colspan="4" class="empty-cell">Belum ada aktivitas minum tercatat hari ini.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const BROKER_URL = "wss://broker.emqx.io:8084/mqtt";
+    const DEFAULT_ROOM_ID = "minum-pintar-01";
+    const STORAGE_ROOM_KEY = "dashboard_minum_room_id";
+
+    let roomId = localStorage.getItem(STORAGE_ROOM_KEY) || DEFAULT_ROOM_ID;
+    let mqttClient = null;
+    let lastEspMessageAt = 0;
+    let lastKnownTotalMl = null;
+    let hasInitializedForm = false;
+
+    const el = {
+      mqttBadge: document.getElementById("mqttBadge"),
+      espBadge: document.getElementById("espBadge"),
+      reminderBanner: document.getElementById("reminderBanner"),
+      btnStopReminder: document.getElementById("btnStopReminder"),
+      kpiTotal: document.getElementById("kpiTotal"),
+      kpiTarget: document.getElementById("kpiTarget"),
+      kpiPercent: document.getElementById("kpiPercent"),
+      kpiCount: document.getElementById("kpiCount"),
+      kpiTemp: document.getElementById("kpiTemp"),
+      kpiTempNote: document.getElementById("kpiTempNote"),
+      kpiHum: document.getElementById("kpiHum"),
+      kpiLastUpdate: document.getElementById("kpiLastUpdate"),
+      hydrationStatus: document.getElementById("hydrationStatus"),
+      waterFill: document.getElementById("waterFill"),
+      percentText: document.getElementById("percentText"),
+      mlText: document.getElementById("mlText"),
+      countText: document.getElementById("countText"),
+      perDrinkText: document.getElementById("perDrinkText"),
+      remainingText: document.getElementById("remainingText"),
+      btnAddDrink: document.getElementById("btnAddDrink"),
+      btnTestBuzzer: document.getElementById("btnTestBuzzer"),
+      btnReset: document.getElementById("btnReset"),
+      lastUpdateText: document.getElementById("lastUpdateText"),
+      tempValue: document.getElementById("tempValue"),
+      tempNote: document.getElementById("tempNote"),
+      humValue: document.getElementById("humValue"),
+      tiltValue: document.getElementById("tiltValue"),
+      tiltState: document.getElementById("tiltState"),
+      tiltBar: document.getElementById("tiltBar"),
+      settingsForm: document.getElementById("settingsForm"),
+      inputTargetMl: document.getElementById("inputTargetMl"),
+      inputPerDrink: document.getElementById("inputPerDrink"),
+      inputBuzzer: document.getElementById("inputBuzzer"),
+      inputRoomId: document.getElementById("inputRoomId"),
+      btnApplyRoom: document.getElementById("btnApplyRoom"),
+      historyBody: document.getElementById("historyBody"),
+      btnClearLog: document.getElementById("btnClearLog"),
+    };
+
+    el.inputRoomId.value = roomId;
+
+    function topicData() {
+      return `dashboard_minum/${roomId}/data`;
+    }
+
+    function topicCmd() {
+      return `dashboard_minum/${roomId}/cmd`;
+    }
+
+    function todayStorageKey() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `drink_history_${roomId}_${y}-${m}-${day}`;
+    }
+
+    function loadHistory() {
+      try {
+        return JSON.parse(localStorage.getItem(todayStorageKey()) || "[]");
+      } catch {
+        return [];
+      }
+    }
+
+    function saveHistory(items) {
+      localStorage.setItem(todayStorageKey(), JSON.stringify(items.slice(0, 50)));
+      renderHistory(items);
+    }
+
+    function addHistoryEntry(addedMl, totalMl, sourceLabel) {
+      const items = loadHistory();
+      const timeStr = new Date().toLocaleTimeString("id-ID", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      });
+      items.unshift({ time: timeStr, addedMl, totalMl, source: sourceLabel });
+      saveHistory(items);
+    }
+
+    function renderHistory(items = loadHistory()) {
+      if (!items.length) {
+        el.historyBody.innerHTML =
+          '<tr><td colspan="4" class="empty-cell">Belum ada aktivitas minum tercatat hari ini.</td></tr>';
+        return;
+      }
+
+      el.historyBody.innerHTML = items
+        .map(
+          (item) => `
+          <tr>
+            <td>${item.time}</td>
+            <td><strong>+${item.addedMl} ml</strong></td>
+            <td>${item.source}</td>
+            <td>${item.totalMl} ml</td>
+          </tr>`
+        )
+        .join("");
+    }
+
+    function setMqttBadge(text, cls) {
+      el.mqttBadge.textContent = text;
+      el.mqttBadge.className = `badge ${cls}`;
+    }
+
+    function setEspBadge(online) {
+      if (online) {
+        el.espBadge.textContent = "ESP32: Terhubung";
+        el.espBadge.className = "badge badge-ok";
+      } else {
+        el.espBadge.textContent = "ESP32: Menunggu Data";
+        el.espBadge.className = "badge badge-off";
+      }
+    }
+
+    function loadMqttLibrary(urls, index = 0) {
+      if (window.mqtt) {
+        connectMqtt();
+        return;
+      }
+      if (index >= urls.length) {
+        setMqttBadge("Gagal memuat library MQTT (cek internet)", "badge-off");
+        return;
+      }
+      const script = document.createElement("script");
+      script.src = urls[index];
+      script.onload = () => connectMqtt();
+      script.onerror = () => loadMqttLibrary(urls, index + 1);
+      document.head.appendChild(script);
+    }
+
+    function connectMqtt() {
+      if (!window.mqtt) return;
+      if (mqttClient) {
+        mqttClient.end(true);
+      }
+
+      setMqttBadge("Menghubungkan Cloud...", "badge-wait");
+      const clientId = "web_minum_" + Math.random().toString(16).slice(2, 10);
+
+      mqttClient = window.mqtt.connect(BROKER_URL, {
+        clientId,
+        clean: true,
+        reconnectPeriod: 3000,
+        connectTimeout: 10000,
+      });
+
+      mqttClient.on("connect", () => {
+        setMqttBadge("Cloud Terhubung", "badge-ok");
+        mqttClient.subscribe(topicData(), { qos: 0 });
+      });
+
+      mqttClient.on("reconnect", () => {
+        setMqttBadge("Menghubungkan Ulang...", "badge-wait");
+      });
+
+      mqttClient.on("offline", () => {
+        setMqttBadge("Cloud Terputus", "badge-off");
+      });
+
+      mqttClient.on("error", () => {
+        setMqttBadge("Gagal Koneksi Cloud", "badge-off");
+      });
+
+      mqttClient.on("message", (topic, payload) => {
+        if (topic !== topicData()) return;
+        try {
+          const data = JSON.parse(payload.toString());
+          handleSensorPayload(data);
+        } catch (err) {
+          console.error("Format JSON tidak valid:", err);
+        }
+      });
+    }
+
+    function sendCommand(payloadObj) {
+      if (!mqttClient || !mqttClient.connected) {
+        alert("Koneksi Cloud MQTT belum terhubung. Pastikan ada internet lalu coba lagi.");
+        return;
+      }
+      mqttClient.publish(topicCmd(), JSON.stringify(payloadObj));
+    }
+
+    function handleSensorPayload(data) {
+      lastEspMessageAt = Date.now();
+      setEspBadge(true);
+
+      const suhu = Number(data.suhu);
+      const kelembapan = Number(data.kelembapan);
+      const sudut = Number(data.sudut || 0);
+      const sedangMiring = Boolean(data.sedangMiring);
+      const jumlahMinum = Number(data.jumlahMinum || 0);
+      const totalMl = Number(data.totalMl || 0);
+      const targetMl = Math.max(1, Number(data.targetMl || 2000));
+      const mlPerMinum = Number(data.mlPerMinum || 200);
+      const buzzerAktif = data.buzzerAktif !== undefined ? Boolean(data.buzzerAktif) : true;
+      const pengingatAktif = Boolean(data.pengingatAktif);
+
+      if (lastKnownTotalMl !== null && totalMl > lastKnownTotalMl) {
+        const selisih = totalMl - lastKnownTotalMl;
+        const sumber = sedangMiring ? "Sensor MPU6050" : "Tercatat";
+        addHistoryEntry(selisih, totalMl, sumber);
+      }
+      lastKnownTotalMl = totalMl;
+
+      const pct = Math.min(100, Math.round((totalMl / targetMl) * 100));
+      const sisa = Math.max(0, targetMl - totalMl);
+
+      // Update KPI atas
+      el.kpiTotal.textContent = `${totalMl} ml`;
+      el.kpiTarget.textContent = `Target ${targetMl} ml`;
+      el.kpiPercent.textContent = `${pct}%`;
+      el.kpiCount.textContent = `${jumlahMinum} kali minum`;
+
+      // Update lingkaran progress & statistik
+      el.waterFill.style.height = `${pct}%`;
+      el.percentText.textContent = `${pct}%`;
+      el.mlText.textContent = `${totalMl} / ${targetMl} ml`;
+      el.countText.textContent = `${jumlahMinum} kali`;
+      el.perDrinkText.textContent = `${mlPerMinum} ml`;
+      el.remainingText.textContent = sisa === 0 ? "Target Tercapai!" : `${sisa} ml`;
+
+      if (pct >= 100) {
+        el.hydrationStatus.textContent = "Target Terpenuhi";
+      } else if (pct >= 50) {
+        el.hydrationStatus.textContent = "Progres Bagus";
+      } else {
+        el.hydrationStatus.textContent = "Perlu Minum Lagi";
+      }
+
+      // Banner pengingat
+      el.reminderBanner.hidden = !pengingatAktif;
+      el.reminderBanner.classList.toggle("hidden", !pengingatAktif);
+
+      // Update suhu & kelembapan
+      if (!Number.isNaN(suhu) && suhu > -40) {
+        const sText = `${suhu.toFixed(1)} °C`;
+        const sNote = suhu >= 30 ? "Suhu panas, perbanyak minum" : "Suhu ruangan normal";
+        el.tempValue.textContent = sText;
+        el.tempNote.textContent = sNote;
+        el.kpiTemp.textContent = sText;
+        el.kpiTempNote.textContent = sNote;
+      } else {
+        el.tempValue.textContent = "-- °C";
+        el.tempNote.textContent = "Sensor DHT22 belum terbaca";
+        el.kpiTemp.textContent = "-- °C";
+        el.kpiTempNote.textContent = "Menunggu DHT22";
+      }
+
+      if (!Number.isNaN(kelembapan) && kelembapan >= 0) {
+        const hText = `${kelembapan.toFixed(1)} %`;
+        el.humValue.textContent = hText;
+        el.kpiHum.textContent = hText;
+      } else {
+        el.humValue.textContent = "-- %";
+        el.kpiHum.textContent = "-- %";
+      }
+
+      // Update MPU6050
+      el.tiltValue.textContent = `${sudut.toFixed(1)} °`;
+      el.tiltBar.style.width = `${Math.min(100, Math.round((sudut / 90) * 100))}%`;
+
+      if (sedangMiring) {
+        el.tiltState.textContent = "Sedang Minum!";
+        el.tiltState.className = "badge badge-active";
+      } else {
+        el.tiltState.textContent = "Botol Tegak";
+        el.tiltState.className = "badge badge-off";
+      }
+
+      const timeStr = new Date().toLocaleTimeString("id-ID", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      });
+      el.lastUpdateText.textContent = `Update: ${timeStr}`;
+      el.kpiLastUpdate.textContent = `Update: ${timeStr}`;
+
+      if (!hasInitializedForm) {
+        el.inputTargetMl.value = targetMl;
+        el.inputPerDrink.value = mlPerMinum;
+        el.inputBuzzer.checked = buzzerAktif;
+        hasInitializedForm = true;
+      }
+    }
+
+    setInterval(() => {
+      if (lastEspMessageAt === 0) return;
+      setEspBadge(Date.now() - lastEspMessageAt <= 15000);
+    }, 3000);
+
+    el.btnAddDrink.addEventListener("click", () => sendCommand({ aksi: "tambah" }));
+    el.btnTestBuzzer.addEventListener("click", () => sendCommand({ aksi: "tes_buzzer" }));
+    el.btnStopReminder.addEventListener("click", () => sendCommand({ aksi: "tambah" }));
+
+    el.btnReset.addEventListener("click", () => {
+      if (confirm("Reset hitungan minum hari ini ke 0?")) {
+        sendCommand({ aksi: "reset" });
+        lastKnownTotalMl = 0;
+      }
+    });
+
+    el.settingsForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      sendCommand({
+        aksi: "config",
+        targetMl: Math.max(500, Number(el.inputTargetMl.value) || 2000),
+        mlPerMinum: Math.max(50, Number(el.inputPerDrink.value) || 200),
+        buzzerAktif: el.inputBuzzer.checked,
+      });
+    });
+
+    el.btnApplyRoom.addEventListener("click", () => {
+      const newRoom = el.inputRoomId.value.trim().replace(/[^a-zA-Z0-9_-]/g, "");
+      if (!newRoom) {
+        alert("ID Kanal tidak boleh kosong.");
+        return;
+      }
+      roomId = newRoom;
+      el.inputRoomId.value = roomId;
+      localStorage.setItem(STORAGE_ROOM_KEY, roomId);
+      lastEspMessageAt = 0;
+      lastKnownTotalMl = null;
+      hasInitializedForm = false;
+      setEspBadge(false);
+      renderHistory();
+      connectMqtt();
+    });
+
+    el.btnClearLog.addEventListener("click", () => saveHistory([]));
+
+    // Mulai inisialisasi
+    renderHistory();
+    loadMqttLibrary([
+      "https://unpkg.com/mqtt/dist/mqtt.min.js",
+      "https://cdn.jsdelivr.net/npm/mqtt/dist/mqtt.min.js",
+    ]);
+  </script>
+</body>
+</html>

@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Minum Pintar — ESP32</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- Library MQTT.js via CDN agar langsung jalan di GitHub Pages tanpa build -->
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header class="header">
+      <div>
+        <h1>Dashboard Minum Pintar</h1>
+        <p class="subtitle">Monitoring Hidrasi &amp; Sensor ESP32 Real-Time (Tanpa IP Lokal)</p>
+      </div>
+      <div class="status-badges">
+        <span id="mqttBadge" class="badge badge-wait">Menghubungkan Cloud...</span>
+        <span id="espBadge" class="badge badge-off">ESP32: Menunggu Data</span>
+      </div>
+    </header>
+
+    <!-- Banner Pengingat jika ESP32 sedang mengingatkan minum -->
+    <div id="reminderBanner" class="alert-banner hidden">
+      <span>Waktunya minum air! Segera minum untuk menjaga hidrasi tubuh Anda.</span>
+      <button id="btnStopReminder" class="btn btn-sm btn-light">Saya Sudah Minum</button>
+    </div>
+
+    <!-- Grid Utama -->
+    <main class="grid">
+      <!-- Kartu Progress Minum -->
+      <section class="card card-main">
+        <div class="card-header">
+          <h2>Target Minum Hari Ini</h2>
+          <span id="hydrationStatus" class="tag">Menunggu data...</span>
+        </div>
+
+        <div class="progress-wrapper">
+          <div class="water-circle">
+            <div id="waterFill" class="water-fill" style="height: 0%"></div>
+            <div class="water-text">
+              <strong id="percentText">0%</strong>
+              <span id="mlText">0 / 2000 ml</span>
+            </div>
+          </div>
+
+          <div class="progress-stats">
+            <div class="stat-item">
+              <span class="stat-label">Frekuensi Minum</span>
+              <strong id="countText" class="stat-value">0 kali</strong>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">Takaran per Minum</span>
+              <strong id="perDrinkText" class="stat-value">200 ml</strong>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">Sisa Target</span>
+              <strong id="remainingText" class="stat-value">2000 ml</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button id="btnAddDrink" class="btn btn-primary">+1 Minum Manual</button>
+          <button id="btnTestBuzzer" class="btn btn-secondary">Tes Buzzer &amp; LED</button>
+          <button id="btnReset" class="btn btn-danger">Reset Harian</button>
+        </div>
+      </section>
+
+      <!-- Kartu Sensor ESP32 -->
+      <section class="card">
+        <div class="card-header">
+          <h2>Data Sensor ESP32</h2>
+          <span id="lastUpdateText" class="muted">Belum ada update</span>
+        </div>
+
+        <div class="sensor-grid">
+          <div class="sensor-box">
+            <span class="sensor-label">Suhu Ruangan (DHT22)</span>
+            <strong id="tempValue" class="sensor-value">-- &deg;C</strong>
+            <span id="tempNote" class="sensor-note">Menunggu sensor</span>
+          </div>
+
+          <div class="sensor-box">
+            <span class="sensor-label">Kelembapan (DHT22)</span>
+            <strong id="humValue" class="sensor-value">-- %</strong>
+            <span class="sensor-note">Kondisi udara</span>
+          </div>
+
+          <div class="sensor-box sensor-wide">
+            <div class="tilt-row">
+              <div>
+                <span class="sensor-label">Kemiringan Botol (MPU6050)</span>
+                <strong id="tiltValue" class="sensor-value">-- &deg;</strong>
+              </div>
+              <span id="tiltState" class="badge badge-off">Tegak</span>
+            </div>
+            <div class="tilt-bar-bg">
+              <div id="tiltBar" class="tilt-bar-fill" style="width: 0%"></div>
+            </div>
+            <span class="sensor-note">Otomatis mencatat minum saat botol dimiringkan &ge; 35&deg;</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Kartu Pengaturan -->
+      <section class="card">
+        <div class="card-header">
+          <h2>Pengaturan &amp; Koneksi</h2>
+        </div>
+
+        <form id="settingsForm" class="form-grid">
+          <label class="field">
+            <span>Target Harian (ml)</span>
+            <input type="number" id="inputTargetMl" min="500" max="6000" step="100" value="2000">
+          </label>
+
+          <label class="field">
+            <span>Volume per Minum (ml)</span>
+            <input type="number" id="inputPerDrink" min="50" max="1000" step="50" value="200">
+          </label>
+
+          <label class="field field-inline">
+            <input type="checkbox" id="inputBuzzer" checked>
+            <span>Aktifkan Buzzer Pengingat di ESP32</span>
+          </label>
+
+          <button type="submit" class="btn btn-primary">Simpan ke ESP32</button>
+        </form>
+
+        <hr class="divider">
+
+        <div class="room-box">
+          <label class="field">
+            <span>ID Kanal Otomatis (Samakan dengan ESP32)</span>
+            <div class="room-input-row">
+              <input type="text" id="inputRoomId" value="minum-pintar-01">
+              <button type="button" id="btnApplyRoom" class="btn btn-secondary">Terapkan</button>
+            </div>
+          </label>
+          <p class="muted small-note">
+            Terhubung otomatis lewat Cloud MQTT (WSS) tanpa setting IP lokal.
+          </p>
+        </div>
+      </section>
+
+      <!-- Kartu Riwayat Minum -->
+      <section class="card">
+        <div class="card-header">
+          <h2>Catatan Minum Hari Ini</h2>
+          <button id="btnClearLog" class="btn btn-sm btn-ghost">Bersihkan</button>
+        </div>
+        <ul id="historyList" class="history-list">
+          <li class="history-empty">Belum ada aktivitas minum tercatat hari ini.</li>
+        </ul>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,32 +1,22 @@
-# Dashboard Rekomendasi Air Minum Harian (Versi Sederhana untuk GitHub Pages)
+# Dashboard Rekomendasi Air Minum Harian (ESP32 WiFi Langsung Tanpa MQTT)
 
-Versi sederhana dari proyek monitoring & rekomendasi air minum harian menggunakan **ESP32** (`DHT22`, `MPU6050`, `LED`, `Buzzer`) dan web statis **1 file (`index.html`)** yang siap langsung di-host di **GitHub Pages** tanpa server Python dan tanpa setting IP lokal.
+Proyek monitoring & rekomendasi air minum harian menggunakan **ESP32** (`DHT22`, `MPU6050`, `LED`, `Buzzer`) yang terhubung **langsung melalui WiFi** tanpa broker MQTT dan tanpa perlu mencari IP Address secara manual.
 
-## Fitur Utama
-1. **Koneksi Otomatis Tanpa IP Lokal**:
-   - Web GitHub Pages dan ESP32 terhubung otomatis melalui **Cloud MQTT (`broker.emqx.io`)** menggunakan `ROOM_ID` yang sama (`minum-pintar-01`).
-2. **Perhitungan Kebutuhan Air Minum (Persamaan Yamada dkk., 2022)**:
-   - Input profil pengguna (**Usia**, **Jenis Kelamin**, **Berat Badan**) + pembacaan sensor **DHT22** (suhu, kelembapan) + penghitung langkah **MPU6050** (konversi langkah → PAL dari *Ohkawara dkk., BMC Research Notes 2011*: `(8.973; 1,42)`, `(23.755; 1,74)`, `(29.588; 1,82)`).
-   - Faktor air minum `0,85 × (1 - 0,20) = 0,68`, dibagi ke **6 jadwal pengingat** (`07:00, 10:00, 13:00, 16:00, 19:00, 22:00`) beserta mode uji 1 menit.
-3. **Kontrol Penuh 2-Arah Web ↔ ESP32**:
-   - Kontrol langsung **LED (GPIO 2)**: `ON`, `OFF`, `Auto`.
-   - Kontrol langsung **Buzzer (GPIO 18)**: `ON`, `Mute (OFF)`, `Auto`, `Tes Bip`.
-   - Kontrol **Pengingat**, **`+100 Langkah Uji`**, dan **`Reset Langkah (0)`**.
-4. **Penghitung Langkah Histeresis & Penghalus (MPU6050)**:
-   - Menggunakan penghalus EMA (`alpha = 0,25`) dan histeresis (`1,15 g` atas / `1,05 g` bawah) untuk mencegah hitung ganda, ditambah dukungan tombol uji opsional di `GPIO 15`.
-5. **Pemisahan Data Simulasi & Ekspor `riwayat.csv`**:
-   - Data simulasi **tidak pernah masuk** ke riwayat resmi maupun unduhan `riwayat.csv`.
+## Cara Koneksi (ESP32 WiFi Langsung Tanpa MQTT)
+1. **Tanpa MQTT & Tanpa Server Python**: ESP32 menjalankan **Web Server** sendiri langsung melalui WiFi.
+2. **Otomatis Tanpa Ketik IP (`mDNS`)**: Setelah ESP32 tersambung ke WiFi Anda, cukup buka **`http://minum-pintar.local`** di browser laptop/HP pada WiFi yang sama (atau buka `index.html` langsung di laptop — otomatis mengarah ke `http://minum-pintar.local`).
+3. **Hotspot Cadangan Otomatis**: Jika WiFi utama belum tersedia, ESP32 otomatis memancarkan WiFi `ESP32-Minum-Pintar` (buka `http://192.168.4.1`).
 
 ---
 
 ## Struktur Folder
 ```text
 dashboard-minum-simple/
-├── index.html            # Web dashboard lengkap (HTML + CSS + JS dalam 1 file)
+├── index.html            # Web dashboard mandiri (otomatis akses http://minum-pintar.local)
 ├── esp32/
-│   └── esp32_minum.ino   # Firmware ESP32 (DHT22, MPU6050, LED, Buzzer, GPIO 15, MQTT)
-├── DOKUMEN_REVISI.md     # Panduan perbaikan dokumen Word proyek PiL
-└── README.md             # Panduan wiring, upload ESP32, dan GitHub Pages
+│   └── esp32_minum.ino   # Firmware ESP32 (WebServer + mDNS + DHT22 + MPU6050 + LED + Buzzer)
+├── DOKUMEN_REVISI.md     # Catatan perbaikan dokumen Word proyek PiL
+└── README.md             # Panduan wiring & cara pakai
 ```
 
 ---
@@ -53,23 +43,22 @@ dashboard-minum-simple/
 ## 2. Upload ke ESP32 (Arduino IDE)
 
 1. Buka [esp32_minum.ino](esp32/esp32_minum.ino) di **Arduino IDE**.
-2. Install library melalui **Library Manager**:
-   - **PubSubClient** (oleh Nick O'Leary)
+2. Install library wajib melalui **Library Manager**:
    - **DHT sensor library** (oleh Adafruit) + **Adafruit Unified Sensor**
-3. Isi nama & password WiFi Anda di bagian atas kode (atau hotspot HP untuk akses internet):
+   *(Tidak perlu PubSubClient/MQTT lagi karena `WiFi`, `WebServer`, `ESPmDNS`, `Wire`, dan `Preferences` sudah bawaan ESP32.)*
+3. Isi nama & password WiFi Anda di bagian atas kode:
    ```cpp
    const char* WIFI_SSID     = "NAMA_WIFI_ANDA";
    const char* WIFI_PASSWORD = "PASSWORD_WIFI_ANDA";
-   const char* ROOM_ID       = "minum-pintar-01";
    ```
 4. Pilih board **ESP32 Dev Module** dan port COM, lalu **Upload**.
-5. Buka **Serial Monitor (115200 baud)** untuk memastikan muncul `[WiFi] Terhubung!` dan `[MQTT] Terhubung!`.
+5. Buka **Serial Monitor (115200 baud)** untuk memastikan muncul:
+   `[WEB] Buka otomatis di browser: http://minum-pintar.local`
 
 ---
 
-## 3. Upload ke GitHub & Aktifkan GitHub Pages
+## 3. Cara Membuka Dashboard
 
-1. Upload seluruh isi folder `dashboard-minum-simple` ke repository GitHub Anda (pastikan `index.html` ada di root branch `main`).
-2. Buka **Settings → Pages** pada repository GitHub.
-3. Pilih **Deploy from a branch** → branch `main`, folder `/ (root)` → **Save**.
-4. Buka URL GitHub Pages Anda. Pastikan badge di pojok kanan atas berubah menjadi **Cloud Terhubung** dan **ESP32: Terhubung**, lalu isi **Profil Pengguna** untuk mulai mencatat riwayat asli.
+- **Paling Praktis (Langsung dari ESP32)**: Pastikan laptop/HP satu WiFi dengan ESP32, lalu buka **`http://minum-pintar.local`** di browser.
+- **Dari File Laptop**: Klik 2 kali [index.html](index.html) — akan otomatis membaca data dari `http://minum-pintar.local`.
+- **Catatan GitHub Pages (`https://`)**: Browser modern memblokir halaman `https://` yang mengakses HTTP lokal ESP32 (*Mixed Content*), jadi untuk kontrol alat langsung gunakan `http://minum-pintar.local` atau `index.html` lokal. Repository GitHub tetap menyimpan seluruh kode proyek.

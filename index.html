@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pengingat Minum Pintar — ESP32</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --soft: #f8fafc;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #0284c7;
+      --primary-soft: #e0f2fe;
+      --primary-text: #0369a1;
+      --ok-bg: #dcfce7;
+      --ok-text: #166534;
+      --warn-bg: #fef3c7;
+      --warn-text: #92400e;
+      --danger-bg: #fee2e2;
+      --danger-text: #b91c1c;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Segoe UI", Roboto, -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 20px 14px;
+    }
+
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Header */
+    .topbar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px 20px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .topbar h1 { font-size: 1.32rem; font-weight: 700; }
+    .topbar p { font-size: 0.84rem; color: var(--muted); }
+
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    .badge {
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.77rem;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+
+    .badge-ok { background: var(--ok-bg); color: var(--ok-text); border-color: #bbf7d0; }
+    .badge-wait { background: var(--warn-bg); color: var(--warn-text); border-color: #fde68a; }
+    .badge-off { background: var(--soft); color: #475569; border-color: var(--border); }
+    .badge-sim { background: var(--warn-bg); color: var(--warn-text); border-color: #fcd34d; }
+    .badge-info { background: var(--primary-soft); color: var(--primary-text); border-color: #bae6fd; }
+
+    /* Alert Banner */
+    .alert-banner {
+      background: var(--warn-bg);
+      border: 1px solid #f59e0b;
+      color: #78350f;
+      padding: 12px 16px;
+      border-radius: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+    }
+
+    .hidden { display: none !important; }
+
+    /* Card */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .card-head h2 { font-size: 1.02rem; font-weight: 700; }
+
+    /* Baris Profil Cepat (1 Baris Rapi) */
+    .profile-bar {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+      gap: 10px;
+      align-items: end;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .field input,
+    .field select {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      font-size: 0.9rem;
+      color: var(--text);
+      background: #fff;
+    }
+
+    /* 2 Kolom Utama */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 16px;
+    }
+
+    /* Hasil Rekomendasi */
+    .result-hero {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .water-circle {
+      position: relative;
+      width: 132px;
+      height: 132px;
+      border-radius: 50%;
+      border: 4px solid var(--primary);
+      background: var(--soft);
+      overflow: hidden;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .water-fill {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+      transition: height 0.4s ease;
+      opacity: 0.85;
+    }
+
+    .water-text {
+      position: relative;
+      z-index: 2;
+      text-align: center;
+      background: rgba(255, 255, 255, 0.92);
+      padding: 5px 9px;
+      border-radius: 10px;
+    }
+
+    .water-text strong { display: block; font-size: 1.2rem; line-height: 1.2; }
+    .water-text span { font-size: 0.72rem; color: var(--muted); font-weight: 600; }
+
+    .mini-stats {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .mini-box {
+      background: var(--soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+
+    .mini-box span { display: block; font-size: 0.75rem; color: var(--muted); }
+    .mini-box strong { font-size: 0.96rem; }
+
+    /* Jadwal Chips */
+    .schedule-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+    }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+
+    .chip {
+      padding: 3px 8px;
+      border-radius: 7px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: #fff;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .chip-active {
+      background: var(--primary-soft);
+      border-color: #7dd3fc;
+      color: var(--primary-text);
+    }
+
+    /* Segmented & Tombol */
+    .ctrl-block {
+      background: var(--soft);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .ctrl-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.84rem;
+      font-weight: 600;
+    }
+
+    .seg-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .seg-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .seg-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+
+    .btn {
+      border: none;
+      border-radius: 9px;
+      padding: 9px 12px;
+      font-size: 0.83rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: filter 0.15s ease;
+      text-align: center;
+    }
+
+    .btn:hover { filter: brightness(0.95); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-ok { background: #16a34a; color: #fff; }
+    .btn-danger { background: var(--danger-bg); color: var(--danger-text); }
+    .btn-warn { background: var(--warn-bg); color: var(--warn-text); border: 1px solid #fcd34d; }
+    .btn-sec { background: #e2e8f0; color: var(--text); }
+    .btn-light { background: #fff; color: #78350f; border: 1px solid #f59e0b; }
+    .btn-ghost { background: transparent; color: var(--muted); padding: 4px 8px; font-size: 0.78rem; }
+
+    .notice {
+      font-size: 0.8rem;
+      padding: 9px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--soft);
+      color: var(--muted);
+    }
+
+    .notice-ok { background: #f0fdf4; border-color: #bbf7d0; color: #166534; }
+    .notice-warn { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+
+    /* Panel Lipat Simulasi & Kanal */
+    details.card { gap: 0; }
+
+    details summary {
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.94rem;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    details summary::-webkit-details-marker { display: none; }
+
+    .details-body {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    /* Tabel Riwayat */
+    .table-wrap {
+      overflow-x: auto;
+      max-height: 240px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { background: var(--soft); color: var(--muted); font-weight: 600; position: sticky; top: 0; }
+    tr:last-child td { border-bottom: none; }
+    .empty-cell { text-align: center; color: var(--muted); padding: 22px 10px; }
+    .muted { color: var(--muted); font-size: 0.78rem; }
+
+    @media (max-width: 820px) {
+      .grid-2, .details-body { grid-template-columns: 1fr; }
+      .profile-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 520px) {
+      .profile-bar, .mini-stats, .seg-2 { grid-template-columns: 1fr; }
+      .result-hero { flex-direction: column; }
+      .mini-stats { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header Ringkas -->
+    <header class="topbar">
+      <div>
+        <h1>Pengingat Minum Pintar</h1>
+        <p>ESP32 (DHT22 + MPU6050) &bull; Rumus Yamada (2022) &bull; Otomatis Tanpa IP Lokal</p>
+      </div>
+      <div class="badges">
+        <span id="mqttBadge" class="badge badge-wait">Menghubungkan Cloud...</span>
+        <span id="espBadge" class="badge badge-off">ESP32: Menunggu Data</span>
+        <span id="sourceBadge" class="badge badge-sim">Simulasi</span>
+      </div>
+    </header>
+
+    <!-- Banner Pengingat -->
+    <div id="reminderBanner" class="alert-banner hidden" hidden>
+      <span>Waktunya minum air sesuai jadwal pengingat!</span>
+      <button id="btnStopReminderBanner" class="btn btn-light">Hentikan Pengingat</button>
+    </div>
+
+    <!-- Langkah 1: Isi Profil Singkat -->
+    <section class="card">
+      <div class="card-head">
+        <h2>1. Data Diri Anda</h2>
+        <span id="profileBadge" class="badge badge-wait">Belum Disimpan</span>
+      </div>
+      <form id="profileForm" class="profile-bar">
+        <label class="field">
+          <span>Usia (18–80 th)</span>
+          <input type="number" id="inputAge" min="18" max="80" placeholder="21" required>
+        </label>
+        <label class="field">
+          <span>Jenis Kelamin</span>
+          <select id="inputGender">
+            <option value="0">Perempuan</option>
+            <option value="1">Laki-laki</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Berat Badan (35–120 kg)</span>
+          <input type="number" id="inputWeight" min="35" max="120" step="0.5" placeholder="55" required>
+        </label>
+        <button type="submit" class="btn btn-primary" style="height: 39px;">Simpan</button>
+      </form>
+    </section>
+
+    <!-- Langkah 2 & 3: Rekomendasi + Kontrol ESP32 -->
+    <div class="grid-2">
+      <!-- Kiri: Rekomendasi & Sensor -->
+      <section class="card">
+        <div class="card-head">
+          <h2>2. Rekomendasi Minum &amp; Sensor</h2>
+          <span id="classTag" class="badge badge-info">Isi Data Diri</span>
+        </div>
+
+        <div class="result-hero">
+          <div class="water-circle">
+            <div id="waterFill" class="water-fill" style="height: 0%"></div>
+            <div class="water-text">
+              <strong id="perSlotBig">-- ml</strong>
+              <span>per 3 jam</span>
+            </div>
+          </div>
+
+          <div class="mini-stats">
+            <div class="mini-box">
+              <span>Target Harian</span>
+              <strong id="drinkDayText">-- ml</strong>
+            </div>
+            <div class="mini-box">
+              <span>Suhu / Lembap</span>
+              <strong id="dhtText">-- &deg;C / --%</strong>
+            </div>
+            <div class="mini-box">
+              <span>Langkah ESP32</span>
+              <strong id="stepsText">0 lgk</strong>
+            </div>
+            <div class="mini-box">
+              <span>PAL (BMC 2011)</span>
+              <strong id="palText">1.42</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="schedule-row">
+          <div class="chips" id="scheduleChips">
+            <span class="muted">Jadwal:</span>
+            <span class="chip" data-hour="7">07</span>
+            <span class="chip" data-hour="10">10</span>
+            <span class="chip" data-hour="13">13</span>
+            <span class="chip" data-hour="16">16</span>
+            <span class="chip" data-hour="19">19</span>
+            <span class="chip" data-hour="22">22</span>
+          </div>
+          <label class="muted" style="display:flex; align-items:center; gap:5px; cursor:pointer;">
+            <input type="checkbox" id="chkTestMode"> Mode Uji 1 mnt
+          </label>
+        </div>
+
+        <button id="btnRecordNow" class="btn btn-primary">Simpan Hasil ke Riwayat</button>
+        <div id="calcNotice" class="notice">
+          Simpan data diri terlebih dahulu. Data simulasi tidak akan masuk ke riwayat/CSV.
+        </div>
+      </section>
+
+      <!-- Kanan: Kontrol ESP32 -->
+      <section class="card">
+        <div class="card-head">
+          <h2>3. Kontrol Alat ESP32</h2>
+          <span id="lastUpdateText" class="muted">Menunggu ESP32</span>
+        </div>
+
+        <div class="ctrl-block">
+          <div class="ctrl-top">
+            <span>LED Indikator (GPIO 2)</span>
+            <span id="ledStateLabel" class="badge badge-off">AUTO</span>
+          </div>
+          <div class="seg-3">
+            <button id="btnLedOn" class="btn btn-ok">ON</button>
+            <button id="btnLedOff" class="btn btn-danger">OFF</button>
+            <button id="btnLedAuto" class="btn btn-sec">Auto</button>
+          </div>
+        </div>
+
+        <div class="ctrl-block">
+          <div class="ctrl-top">
+            <span>Buzzer (GPIO 18)</span>
+            <span id="buzStateLabel" class="badge badge-off">AUTO</span>
+          </div>
+          <div class="seg-4">
+            <button id="btnBuzOn" class="btn btn-ok">ON</button>
+            <button id="btnBuzOff" class="btn btn-danger">Mute</button>
+            <button id="btnBuzAuto" class="btn btn-sec">Auto</button>
+            <button id="btnBuzBip" class="btn btn-primary">Bip</button>
+          </div>
+        </div>
+
+        <div class="ctrl-block">
+          <div class="ctrl-top">
+            <span>Pengingat &amp; Langkah</span>
+            <span id="mpuStatusLabel" class="muted">MPU6050: --</span>
+          </div>
+          <div class="seg-2">
+            <button id="btnTriggerReminder" class="btn btn-warn">Bunyikan Pengingat</button>
+            <button id="btnStopReminder" class="btn btn-sec">Stop Pengingat</button>
+            <button id="btnAddSteps" class="btn btn-sec">+100 Langkah Uji</button>
+            <button id="btnResetSteps" class="btn btn-danger">Reset Langkah</button>
+          </div>
+        </div>
+
+        <div id="controlFeedback" class="notice">
+          Siap mengirim perintah kontrol ke ESP32.
+        </div>
+      </section>
+    </div>
+
+    <!-- Panel Lanjutan Lipat (Simulasi & ID Kanal) -->
+    <details class="card">
+      <summary>
+        <span>Pengaturan Lanjutan: Mode Simulasi &amp; ID Kanal</span>
+        <span class="muted">Klik untuk buka/tutup</span>
+      </summary>
+      <div class="details-body">
+        <div class="ctrl-block">
+          <div class="ctrl-top">
+            <span>Simulasi Sensor (Tidak Masuk Riwayat)</span>
+            <label class="muted" style="display:flex; align-items:center; gap:5px;">
+              <input type="checkbox" id="chkForceSim"> Pakai Simulasi
+            </label>
+          </div>
+          <div class="seg-3">
+            <label class="field">
+              <span>Suhu (&deg;C)</span>
+              <input type="number" id="simTemp" min="20" max="36" step="0.5" value="30">
+            </label>
+            <label class="field">
+              <span>Lembap (%)</span>
+              <input type="number" id="simHum" min="40" max="95" step="1" value="75">
+            </label>
+            <label class="field">
+              <span>Lgk/jam</span>
+              <input type="number" id="simStepsHour" min="0" max="3000" step="50" value="300">
+            </label>
+          </div>
+        </div>
+
+        <div class="ctrl-block">
+          <div class="ctrl-top">
+            <span>ID Kanal Otomatis (Samakan dengan ESP32)</span>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <input type="text" id="inputRoomId" value="minum-pintar-01" style="flex:1; padding:8px 10px; border:1px solid var(--border); border-radius:9px;">
+            <button type="button" id="btnApplyRoom" class="btn btn-sec">Terapkan</button>
+          </div>
+          <span class="muted">Terhubung via Cloud MQTT (WSS) tanpa input IP lokal.</span>
+        </div>
+      </div>
+    </details>
+
+    <!-- Langkah 4: Riwayat & Ekspor CSV -->
+    <section class="card">
+      <div class="card-head">
+        <h2>4. Riwayat Asli ESP32</h2>
+        <div style="display:flex; gap:8px;">
+          <button id="btnExportCsv" class="btn btn-primary" style="padding:6px 12px;">Unduh riwayat.csv</button>
+          <button id="btnClearLog" class="btn btn-ghost">Bersihkan</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Waktu</th>
+              <th>Minum/Hari</th>
+              <th>Per 3 Jam</th>
+              <th>Kelas</th>
+              <th>Data Sensor</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody">
+            <tr>
+              <td colspan="5" class="empty-cell">Belum ada riwayat asli dari ESP32.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const BROKER_URL = "wss://broker.emqx.io:8084/mqtt";
+    const DEFAULT_ROOM_ID = "minum-pintar-01";
+    const STORAGE_ROOM_KEY = "minum_room_id_v2";
+    const STORAGE_PROFILE_KEY = "minum_profile_v2";
+    const STORAGE_HISTORY_KEY = "minum_real_history_v2";
+
+    const JAM_BANGUN = 16;
+    const FAKTOR_MINUM = 0.85 * (1 - 0.20); // 0.68 (Raman 2004 + EFSA 2010)
+    const JUMLAH_PENGINGAT = 6;
+    const JADWAL_JAM = [7, 10, 13, 16, 19, 22];
+    const TITIK_PAL = [
+      { langkah: 8973, pal: 1.42 },
+      { langkah: 23755, pal: 1.74 },
+      { langkah: 29588, pal: 1.82 },
+    ];
+
+    let roomId = localStorage.getItem(STORAGE_ROOM_KEY) || DEFAULT_ROOM_ID;
+    let mqttClient = null;
+    let lastEspAt = 0;
+    let lastTriggeredKey = "";
+    let lastTestTriggerAt = 0;
+
+    let espState = {
+      online: false,
+      suhu: null,
+      kelembapan: null,
+      langkahTotal: 0,
+      mpuTersedia: false,
+      ledMode: "auto",
+      buzzerMode: "auto",
+      pengingatAktif: false,
+    };
+
+    const el = {
+      mqttBadge: document.getElementById("mqttBadge"),
+      espBadge: document.getElementById("espBadge"),
+      sourceBadge: document.getElementById("sourceBadge"),
+      reminderBanner: document.getElementById("reminderBanner"),
+      btnStopReminderBanner: document.getElementById("btnStopReminderBanner"),
+      profileBadge: document.getElementById("profileBadge"),
+      profileForm: document.getElementById("profileForm"),
+      inputAge: document.getElementById("inputAge"),
+      inputGender: document.getElementById("inputGender"),
+      inputWeight: document.getElementById("inputWeight"),
+      classTag: document.getElementById("classTag"),
+      waterFill: document.getElementById("waterFill"),
+      perSlotBig: document.getElementById("perSlotBig"),
+      drinkDayText: document.getElementById("drinkDayText"),
+      dhtText: document.getElementById("dhtText"),
+      stepsText: document.getElementById("stepsText"),
+      palText: document.getElementById("palText"),
+      scheduleChips: document.getElementById("scheduleChips"),
+      chkTestMode: document.getElementById("chkTestMode"),
+      btnRecordNow: document.getElementById("btnRecordNow"),
+      calcNotice: document.getElementById("calcNotice"),
+      lastUpdateText: document.getElementById("lastUpdateText"),
+      ledStateLabel: document.getElementById("ledStateLabel"),
+      buzStateLabel: document.getElementById("buzStateLabel"),
+      mpuStatusLabel: document.getElementById("mpuStatusLabel"),
+      btnLedOn: document.getElementById("btnLedOn"),
+      btnLedOff: document.getElementById("btnLedOff"),
+      btnLedAuto: document.getElementById("btnLedAuto"),
+      btnBuzOn: document.getElementById("btnBuzOn"),
+      btnBuzOff: document.getElementById("btnBuzOff"),
+      btnBuzAuto: document.getElementById("btnBuzAuto"),
+      btnBuzBip: document.getElementById("btnBuzBip"),
+      btnTriggerReminder: document.getElementById("btnTriggerReminder"),
+      btnStopReminder: document.getElementById("btnStopReminder"),
+      btnAddSteps: document.getElementById("btnAddSteps"),
+      btnResetSteps: document.getElementById("btnResetSteps"),
+      controlFeedback: document.getElementById("controlFeedback"),
+      chkForceSim: document.getElementById("chkForceSim"),
+      simTemp: document.getElementById("simTemp"),
+      simHum: document.getElementById("simHum"),
+      simStepsHour: document.getElementById("simStepsHour"),
+      inputRoomId: document.getElementById("inputRoomId"),
+      btnApplyRoom: document.getElementById("btnApplyRoom"),
+      btnExportCsv: document.getElementById("btnExportCsv"),
+      btnClearLog: document.getElementById("btnClearLog"),
+      historyBody: document.getElementById("historyBody"),
+    };
+
+    el.inputRoomId.value = roomId;
+
+    const topicData = () => `dashboard_minum/${roomId}/data`;
+    const topicCmd = () => `dashboard_minum/${roomId}/cmd`;
+    const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+
+    function loadProfile() {
+      try {
+        const p = JSON.parse(localStorage.getItem(STORAGE_PROFILE_KEY) || "null");
+        return p && p.usia && p.berat ? p : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function syncProfileUI() {
+      const p = loadProfile();
+      if (p) {
+        el.inputAge.value = p.usia;
+        el.inputGender.value = String(p.jk);
+        el.inputWeight.value = p.berat;
+        el.profileBadge.textContent = "Tersimpan";
+        el.profileBadge.className = "badge badge-ok";
+      } else {
+        el.profileBadge.textContent = "Belum Disimpan";
+        el.profileBadge.className = "badge badge-wait";
+      }
+    }
+
+    function langkahKePal(langkahHari) {
+      if (langkahHari <= TITIK_PAL[0].langkah) return TITIK_PAL[0].pal;
+      const last = TITIK_PAL[TITIK_PAL.length - 1];
+      if (langkahHari >= last.langkah) return last.pal;
+      for (let i = 0; i < TITIK_PAL.length - 1; i++) {
+        const a = TITIK_PAL[i], b = TITIK_PAL[i + 1];
+        if (langkahHari >= a.langkah && langkahHari <= b.langkah) {
+          return a.pal + ((langkahHari - a.langkah) / (b.langkah - a.langkah)) * (b.pal - a.pal);
+        }
+      }
+      return TITIK_PAL[0].pal;
+    }
+
+    function hitungYamada(profil, suhuIn, humIn, langkahPerJam) {
+      const usia = clamp(Number(profil.usia), 18, 80);
+      const jk = Number(profil.jk) === 1 ? 1 : 0;
+      const berat = clamp(Number(profil.berat), 35, 120);
+      const suhu = clamp(Number(suhuIn), 20, 36);
+      const kelembapan = clamp(Number(humIn), 40, 95);
+      const langkahHari = Math.max(0, Math.round(langkahPerJam * JAM_BANGUN));
+      const pal = langkahKePal(langkahHari);
+
+      const wt =
+        1076 * pal +
+        14.34 * berat +
+        374.9 * jk +
+        5.823 * kelembapan -
+        0.3529 * usia * usia +
+        24.78 * usia +
+        1.865 * suhu * suhu -
+        19.66 * suhu -
+        713.1;
+
+      const minumHari = Math.round(wt * FAKTOR_MINUM);
+      const perPengingat = Math.round(minumHari / JUMLAH_PENGINGAT);
+      let kelas = "Secukupnya";
+      if (perPengingat < 408) kelas = "Sedikit";
+      else if (perPengingat >= 471) kelas = "Banyak";
+
+      return { wt: Math.round(wt), minumHari, perPengingat, kelas, pal, suhu, kelembapan };
+    }
+
+    function loadHistory() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_HISTORY_KEY) || "[]"); }
+      catch { return []; }
+    }
+
+    function saveHistory(items) {
+      localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(items.slice(0, 100)));
+      renderHistory(items);
+    }
+
+    function renderHistory(items = loadHistory()) {
+      if (!items.length) {
+        el.historyBody.innerHTML = '<tr><td colspan="5" class="empty-cell">Belum ada riwayat asli dari ESP32.</td></tr>';
+        return;
+      }
+      el.historyBody.innerHTML = items.map((r) => `
+        <tr>
+          <td>${r.waktu}</td>
+          <td><strong>${r.minumHari} ml</strong></td>
+          <td>${r.perPengingat} ml</td>
+          <td>${r.kelas}</td>
+          <td>${r.suhu}&deg;C / ${r.kelembapan}% / ${r.langkahTotal} lgk</td>
+        </tr>`).join("");
+    }
+
+    function recordRealData(autoLabel = "") {
+      const profil = loadProfile();
+      if (!profil) {
+        el.calcNotice.textContent = "Isi dan klik 'Simpan' pada Data Diri Anda terlebih dahulu.";
+        el.calcNotice.className = "notice notice-warn";
+        return false;
+      }
+      if (!espState.online || el.chkForceSim.checked) {
+        el.calcNotice.textContent = "Data simulasi tidak disimpan ke riwayat/CSV. Hubungkan ESP32 terlebih dahulu.";
+        el.calcNotice.className = "notice notice-warn";
+        return false;
+      }
+
+      const suhuPakai = espState.suhu !== null && espState.suhu > -40 ? espState.suhu : Number(el.simTemp.value);
+      const humPakai = espState.kelembapan !== null && espState.kelembapan >= 0 ? espState.kelembapan : Number(el.simHum.value);
+      const hasil = hitungYamada(profil, suhuPakai, humPakai, espState.langkahTotal);
+
+      const items = loadHistory();
+      items.unshift({
+        waktu: new Date().toLocaleString("id-ID"),
+        usia: profil.usia,
+        jk: profil.jk === 1 ? "L" : "P",
+        berat: profil.berat,
+        suhu: hasil.suhu,
+        kelembapan: hasil.kelembapan,
+        langkahTotal: espState.langkahTotal,
+        pal: hasil.pal.toFixed(2),
+        wt: hasil.wt,
+        minumHari: hasil.minumHari,
+        perPengingat: hasil.perPengingat,
+        kelas: hasil.kelas,
+        sumber: autoLabel ? `esp32_${autoLabel}` : "esp32",
+      });
+      saveHistory(items);
+
+      el.calcNotice.textContent = `Tersimpan: ${hasil.perPengingat} ml/pengingat (${hasil.kelas}).`;
+      el.calcNotice.className = "notice notice-ok";
+      return true;
+    }
+
+    function getNextHour() {
+      const hNow = new Date().getHours();
+      for (const h of JADWAL_JAM) if (h > hNow) return h;
+      return JADWAL_JAM[0];
+    }
+
+    function updateView() {
+      const useReal = espState.online && !el.chkForceSim.checked;
+      el.sourceBadge.textContent = useReal ? "ESP32 Asli" : "Simulasi";
+      el.sourceBadge.className = useReal ? "badge badge-ok" : "badge badge-sim";
+
+      const suhu = useReal && espState.suhu !== null && espState.suhu > -40 ? espState.suhu : Number(el.simTemp.value);
+      const hum = useReal && espState.kelembapan !== null && espState.kelembapan >= 0 ? espState.kelembapan : Number(el.simHum.value);
+      const langkah = useReal ? espState.langkahTotal : Number(el.simStepsHour.value);
+
+      el.dhtText.textContent = suhu > -40 && hum >= 0 ? `${suhu.toFixed(1)} °C / ${hum.toFixed(0)}%` : "-- °C / --%";
+      el.stepsText.textContent = `${langkah} lgk`;
+
+      const profil = loadProfile();
+      if (!profil) {
+        el.classTag.textContent = "Isi Data Diri";
+        el.perSlotBig.textContent = "-- ml";
+        el.drinkDayText.textContent = "-- ml";
+        el.palText.textContent = "1.42";
+        el.waterFill.style.height = "0%";
+      } else {
+        const res = hitungYamada(profil, suhu, hum, langkah);
+        el.classTag.textContent = `${res.kelas} (${useReal ? "ESP32" : "Simulasi"})`;
+        el.perSlotBig.textContent = `${res.perPengingat} ml`;
+        el.drinkDayText.textContent = `${res.minumHari} ml`;
+        el.palText.textContent = res.pal.toFixed(2);
+        el.waterFill.style.height = `${clamp(Math.round((res.perPengingat / 600) * 100), 15, 95)}%`;
+      }
+
+      const nextH = getNextHour();
+      el.scheduleChips.querySelectorAll(".chip").forEach((c) => {
+        c.classList.toggle("chip-active", Number(c.dataset.hour) === nextH);
+      });
+
+      el.ledStateLabel.textContent = espState.ledMode.toUpperCase();
+      el.ledStateLabel.className = espState.ledMode === "on" ? "badge badge-ok" : espState.ledMode === "off" ? "badge badge-off" : "badge badge-info";
+
+      el.buzStateLabel.textContent = espState.buzzerMode.toUpperCase();
+      el.buzStateLabel.className = espState.buzzerMode === "on" ? "badge badge-ok" : espState.buzzerMode === "off" ? "badge badge-off" : "badge badge-info";
+
+      el.mpuStatusLabel.textContent = espState.online
+        ? (espState.mpuTersedia ? "MPU6050: Aktif" : "MPU6050: Cek Kabel")
+        : "MPU6050: --";
+
+      el.reminderBanner.hidden = !espState.pengingatAktif;
+      el.reminderBanner.classList.toggle("hidden", !espState.pengingatAktif);
+    }
+
+    function setMqttBadge(text, cls) {
+      el.mqttBadge.textContent = text;
+      el.mqttBadge.className = `badge ${cls}`;
+    }
+
+    function setEspBadge(online) {
+      espState.online = online;
+      el.espBadge.textContent = online ? "ESP32: Terhubung" : "ESP32: Menunggu Data";
+      el.espBadge.className = online ? "badge badge-ok" : "badge badge-off";
+      updateView();
+    }
+
+    function loadMqtt(urls, i = 0) {
+      if (window.mqtt) return connectMqtt();
+      if (i >= urls.length) return setMqttBadge("Gagal muat MQTT", "badge-off");
+      const s = document.createElement("script");
+      s.src = urls[i];
+      s.onload = connectMqtt;
+      s.onerror = () => loadMqtt(urls, i + 1);
+      document.head.appendChild(s);
+    }
+
+    function connectMqtt() {
+      if (!window.mqtt) return;
+      if (mqttClient) mqttClient.end(true);
+      setMqttBadge("Menghubungkan Cloud...", "badge-wait");
+
+      mqttClient = window.mqtt.connect(BROKER_URL, {
+        clientId: "web_minum_" + Math.random().toString(16).slice(2, 10),
+        clean: true,
+        reconnectPeriod: 3000,
+        connectTimeout: 10000,
+      });
+
+      mqttClient.on("connect", () => {
+        setMqttBadge("Cloud Terhubung", "badge-ok");
+        mqttClient.subscribe(topicData());
+      });
+      mqttClient.on("reconnect", () => setMqttBadge("Menghubungkan Ulang...", "badge-wait"));
+      mqttClient.on("offline", () => setMqttBadge("Cloud Terputus", "badge-off"));
+      mqttClient.on("error", () => setMqttBadge("Gagal Cloud", "badge-off"));
+
+      mqttClient.on("message", (topic, payload) => {
+        if (topic !== topicData()) return;
+        try {
+          const d = JSON.parse(payload.toString());
+          lastEspAt = Date.now();
+          espState.suhu = Number(d.suhu);
+          espState.kelembapan = Number(d.kelembapan);
+          espState.langkahTotal = Number(d.langkahTotal || 0);
+          espState.mpuTersedia = Boolean(d.mpuTersedia);
+          espState.ledMode = d.ledMode || "auto";
+          espState.buzzerMode = d.buzzerMode || "auto";
+          espState.pengingatAktif = Boolean(d.pengingatAktif);
+          el.lastUpdateText.textContent = "Update: " + new Date().toLocaleTimeString("id-ID");
+          setEspBadge(true);
+        } catch (err) {
+          console.error(err);
+        }
+      });
+    }
+
+    function sendCommand(payloadObj, label) {
+      if (!mqttClient || !mqttClient.connected) {
+        el.controlFeedback.textContent = "Belum terhubung ke Cloud MQTT (cek internet).";
+        el.controlFeedback.className = "notice notice-warn";
+        return;
+      }
+      mqttClient.publish(topicCmd(), JSON.stringify(payloadObj));
+      if (!espState.online) {
+        el.controlFeedback.textContent = `Perintah "${label}" dikirim, tapi ESP32 masih Menunggu Data (cek WiFi & ROOM_ID="${roomId}").`;
+        el.controlFeedback.className = "notice notice-warn";
+      } else {
+        el.controlFeedback.textContent = `Perintah "${label}" terkirim ke ESP32.`;
+        el.controlFeedback.className = "notice notice-ok";
+      }
+    }
+
+    setInterval(() => {
+      if (lastEspAt > 0 && Date.now() - lastEspAt > 15000 && espState.online) setEspBadge(false);
+
+      const now = new Date();
+      if (el.chkTestMode.checked) {
+        if (Date.now() - lastTestTriggerAt >= 60000) {
+          lastTestTriggerAt = Date.now();
+          if (espState.online) {
+            sendCommand({ aksi: "pengingat" }, "Pengingat Mode Uji (1 mnt)");
+            recordRealData("uji");
+          }
+        }
+      } else {
+        const jam = now.getHours(), menit = now.getMinutes();
+        const key = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}-${jam}`;
+        if (JADWAL_JAM.includes(jam) && menit === 0 && lastTriggeredKey !== key) {
+          lastTriggeredKey = key;
+          if (espState.online) {
+            sendCommand({ aksi: "pengingat" }, `Jadwal ${String(jam).padStart(2, "0")}:00`);
+            recordRealData("jadwal");
+          }
+        }
+      }
+    }, 3000);
+
+    el.btnLedOn.addEventListener("click", () => sendCommand({ aksi: "led", nilai: "on" }, "LED ON"));
+    el.btnLedOff.addEventListener("click", () => sendCommand({ aksi: "led", nilai: "off" }, "LED OFF"));
+    el.btnLedAuto.addEventListener("click", () => sendCommand({ aksi: "led", nilai: "auto" }, "LED Auto"));
+
+    el.btnBuzOn.addEventListener("click", () => sendCommand({ aksi: "buzzer", nilai: "on" }, "Buzzer ON"));
+    el.btnBuzOff.addEventListener("click", () => sendCommand({ aksi: "buzzer", nilai: "off" }, "Buzzer Mute"));
+    el.btnBuzAuto.addEventListener("click", () => sendCommand({ aksi: "buzzer", nilai: "auto" }, "Buzzer Auto"));
+    el.btnBuzBip.addEventListener("click", () => sendCommand({ aksi: "buzzer", nilai: "bip" }, "Tes Bip"));
+
+    el.btnTriggerReminder.addEventListener("click", () => sendCommand({ aksi: "pengingat" }, "Bunyikan Pengingat"));
+    el.btnStopReminder.addEventListener("click", () => sendCommand({ aksi: "stop_pengingat" }, "Stop Pengingat"));
+    el.btnStopReminderBanner.addEventListener("click", () => sendCommand({ aksi: "stop_pengingat" }, "Stop Pengingat"));
+    el.btnAddSteps.addEventListener("click", () => sendCommand({ aksi: "tambah_langkah", jumlah: 100 }, "+100 Langkah"));
+    el.btnResetSteps.addEventListener("click", () => {
+      if (confirm("Reset langkah di ESP32 ke 0?")) sendCommand({ aksi: "reset_langkah" }, "Reset Langkah");
+    });
+
+    el.btnRecordNow.addEventListener("click", () => recordRealData("manual"));
+    el.chkTestMode.addEventListener("change", () => { lastTestTriggerAt = Date.now(); updateView(); });
+
+    el.profileForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const usia = Number(el.inputAge.value);
+      const jk = Number(el.inputGender.value);
+      const berat = Number(el.inputWeight.value);
+      if (!usia || !berat) return;
+      localStorage.setItem(STORAGE_PROFILE_KEY, JSON.stringify({ usia, jk, berat }));
+      syncProfileUI();
+      updateView();
+      el.calcNotice.textContent = "Data diri tersimpan.";
+      el.calcNotice.className = "notice notice-ok";
+    });
+
+    [el.chkForceSim, el.simTemp, el.simHum, el.simStepsHour].forEach((i) => {
+      i.addEventListener("input", updateView);
+      i.addEventListener("change", updateView);
+    });
+
+    el.btnApplyRoom.addEventListener("click", () => {
+      const r = el.inputRoomId.value.trim().replace(/[^a-zA-Z0-9_-]/g, "");
+      if (!r) return alert("ID Kanal tidak boleh kosong.");
+      roomId = r;
+      el.inputRoomId.value = roomId;
+      localStorage.setItem(STORAGE_ROOM_KEY, roomId);
+      lastEspAt = 0;
+      setEspBadge(false);
+      connectMqtt();
+    });
+
+    el.btnExportCsv.addEventListener("click", () => {
+      const items = loadHistory();
+      const header = "waktu,usia,jenis_kelamin,berat_kg,suhu_c,kelembapan_persen,langkah_total,pal,wt_ml,minum_hari_ml,ml_per_pengingat,kelas,sumber";
+      const rows = items.map((r) => `"${r.waktu}",${r.usia},${r.jk},${r.berat},${r.suhu},${r.kelembapan},${r.langkahTotal},${r.pal},${r.wt},${r.minumHari},${r.perPengingat},${r.kelas},${r.sumber}`);
+      const blob = new Blob([[header, ...rows].join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "riwayat.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    el.btnClearLog.addEventListener("click", () => {
+      if (confirm("Hapus riwayat di browser?")) saveHistory([]);
+    });
+
+    syncProfileUI();
+    renderHistory();
+    updateView();
+    loadMqtt(["https://unpkg.com/mqtt/dist/mqtt.min.js", "https://cdn.jsdelivr.net/npm/mqtt/dist/mqtt.min.js"]);
+  </script>
+</body>
+</html>
